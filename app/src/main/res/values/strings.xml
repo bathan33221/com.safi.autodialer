@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">SAFI Auto Dialer</string>
+    <string name="accessibility_service_desc">Automates number entry, button clicks, and smart captcha pause for SAFI Auto Dialer.</string>
+</resources>
