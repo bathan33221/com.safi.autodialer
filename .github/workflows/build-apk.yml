@@ -32,9 +32,9 @@ jobs:
       - name: Build Debug APK
         run: |
           if [ -x "./gradlew" ]; then
-            ./gradlew assembleDebug --console=plain --stacktrace
+            ./gradlew assembleDebug --console=plain
           else
-            gradle assembleDebug --console=plain --stacktrace
+            gradle assembleDebug --console=plain
           fi
 
       - name: Upload Debug APK Artifact
