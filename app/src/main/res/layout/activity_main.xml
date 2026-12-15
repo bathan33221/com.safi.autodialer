@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="SAFI Auto Dialer"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:paddingBottom="12dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingBottom="10dp">
+
+            <Button
+                android:id="@+id/btnAccessibility"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:text="Accessibility" />
+
+            <Button
+                android:id="@+id/btnFloating"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:text="Floating Box" />
+        </LinearLayout>
+
+        <CheckBox
+            android:id="@+id/cbStripCode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Strip Existing Country Code" />
+
+        <EditText
+            android:id="@+id/etStripCode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Code to Strip (e.g. 977, 92)"
+            android:inputType="phone"
+            android:paddingBottom="8dp" />
+
+        <CheckBox
+            android:id="@+id/cbPrependCode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Add Country Code Before Number" />
+
+        <EditText
+            android:id="@+id/etAddCode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Code to Prepend (e.g. 977, 92)"
+            android:inputType="phone"
+            android:paddingBottom="8dp" />
+
+        <EditText
+            android:id="@+id/etButtonLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Target Button Text / ID (e.g. Send, Next)"
+            android:text="Send"
+            android:inputType="text"
+            android:paddingBottom="8dp" />
+
+        <EditText
+            android:id="@+id/etPhoneHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Optional Phone Box Hint / ID"
+            android:inputType="text"
+            android:paddingBottom="8dp" />
+
+        <EditText
+            android:id="@+id/etDelayMs"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Delay Between Numbers (ms)"
+            android:text="2200"
+            android:inputType="number"
+            android:paddingBottom="10dp" />
+
+        <Button
+            android:id="@+id/btnPickTxt"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Load Numbers from .txt File"
+            android:layout_marginBottom="8dp" />
+
+        <EditText
+            android:id="@+id/etNumbers"
+            android:layout_width="match_parent"
+            android:layout_height="150dp"
+            android:gravity="top|start"
+            android:hint="Numbers List (1 per line — country code optional)"
+            android:inputType="textMultiLine"
+            android:layout_marginBottom="12dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingBottom="12dp">
+
+            <Button
+                android:id="@+id/btnStart"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1.3"
+                android:layout_marginEnd="6dp"
+                android:text="Start Queue" />
+
+            <Button
+                android:id="@+id/btnResumeSaved"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:text="Resume Saved" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvStatusBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#111827"
+            android:textColor="#E5E7EB"
+            android:padding="12dp"
+            android:text="Status: IDLE • 0/0\nReady"
+            android:textSize="13sp" />
+    </LinearLayout>
+</ScrollView>
