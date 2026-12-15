@@ -20,22 +20,22 @@ jobs:
           java-version: "17"
           distribution: "temurin"
 
-      - name: Ensure Android SDK path and Gradle Wrapper exist
+      - name: Set Android SDK path
         run: |
           if [ -n "${ANDROID_HOME:-}" ]; then
             echo "sdk.dir=${ANDROID_HOME}" > local.properties
           elif [ -n "${ANDROID_SDK_ROOT:-}" ]; then
             echo "sdk.dir=${ANDROID_SDK_ROOT}" > local.properties
           fi
-
-          if [ ! -f "./gradlew" ] || [ ! -f "./gradle/wrapper/gradle-wrapper.jar" ]; then
-            mkdir -p gradle/wrapper
-            gradle wrapper --gradle-version 8.9 --distribution-type bin
-          fi
-          chmod +x gradlew
+          chmod +x gradlew || true
 
       - name: Build Debug and Release APKs
-        run: ./gradlew assembleDebug assembleRelease --stacktrace
+        run: |
+          if [ -x "./gradlew" ]; then
+            ./gradlew assembleDebug assembleRelease --stacktrace
+          else
+            gradle assembleDebug assembleRelease --stacktrace
+          fi
 
       - name: Upload APK Artifacts
         if: always()
