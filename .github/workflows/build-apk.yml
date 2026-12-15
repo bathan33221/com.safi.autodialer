@@ -29,19 +29,17 @@ jobs:
           fi
           chmod +x gradlew || true
 
-      - name: Build Debug and Release APKs
+      - name: Build Debug APK
         run: |
           if [ -x "./gradlew" ]; then
-            ./gradlew assembleDebug assembleRelease --stacktrace
+            ./gradlew assembleDebug --console=plain --stacktrace
           else
-            gradle assembleDebug assembleRelease --stacktrace
+            gradle assembleDebug --console=plain --stacktrace
           fi
 
-      - name: Upload APK Artifacts
+      - name: Upload Debug APK Artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: SAFI-Auto-Dialer-APK
-          path: |
-            app/build/outputs/apk/debug/*.apk
-            app/build/outputs/apk/release/*.apk
+          name: SAFI-Auto-Dialer-Debug-APK
+          path: app/build/outputs/apk/debug/*.apk
