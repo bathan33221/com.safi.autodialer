@@ -21,31 +21,12 @@ jobs:
           distribution: "temurin"
           cache: gradle
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-
-      - name: Decode signing keystore if secrets are configured
-        if: ${{ secrets.SIGNING_KEYSTORE_BASE64 != '' && secrets.KEYSTORE_PASSWORD != '' && secrets.KEY_ALIAS != '' && secrets.KEY_PASSWORD != '' }}
+      - name: Setup Gradle Wrapper if missing
         run: |
-          echo "${{ secrets.SIGNING_KEYSTORE_BASE64 }}" | base64 -d > app/safi-release.jks
-          cat <<EOF >> app/build.gradle.kts
-
-          android {
-              signingConfigs {
-                  create("release") {
-                      storeFile = file("safi-release.jks")
-                      storePassword = "${{ secrets.KEYSTORE_PASSWORD }}"
-                      keyAlias = "${{ secrets.KEY_ALIAS }}"
-                      keyPassword = "${{ secrets.KEY_PASSWORD }}"
-                  }
-              }
-              buildTypes {
-                  getByName("release") {
-                      signingConfig = signingConfigs.getByName("release")
-                  }
-              }
-          }
-          EOF
+          if [ ! -f "./gradlew" ]; then
+            gradle wrapper --gradle-version 8.9 --distribution-type bin
+          fi
+          chmod +x gradlew
 
       - name: Build Debug and Release APKs
         run: ./gradlew assembleDebug assembleRelease
