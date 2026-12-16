@@ -85,6 +85,21 @@ class AutoDialAccessibilityService : AccessibilityService() {
         "forgot"
     )
 
+    private val defaultOtpTabKeywords = listOf(
+        "otp",
+        "one-time",
+        "one time",
+        "verification code",
+        "verify code",
+        "enter code",
+        "security code",
+        "resend code",
+        "didn't receive",
+        "did not receive",
+        "6-digit",
+        "4-digit"
+    )
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
@@ -274,7 +289,6 @@ class AutoDialAccessibilityService : AccessibilityService() {
                 clickNodeSafely(actionBtn)
                 val lbl = (actionBtn.text ?: actionBtn.contentDescription ?: "Proceed").toString().trim()
                 sentCount++
-                pushLog(number, "✓ $lbl")
                 lbl
             } else {
                 pushLog(number, "✕ No proceed button")
@@ -283,9 +297,63 @@ class AutoDialAccessibilityService : AccessibilityService() {
 
             if (currentStatus.state != RunnerState.RUNNING) return@postDelayed
 
-            if (config.autoBackAfterSubmit && clickedLabel.isNotEmpty()) {
+            if (clickedLabel.isEmpty()) {
+                advanceQueueAfterStep()
+                return@postDelayed
+            }
+
+            val maxWait = config.maxOtpWaitMs.coerceIn(1500L, 60000L)
+            publishStatus(
+                RunnerState.RUNNING,
+                "Clicked '$clickedLabel' — waiting for OTP tab..."
+            )
+
+            waitForOtpTab(
+                number = number,
+                clickedLabel = clickedLabel,
+                elapsedMs = 0L,
+                maxWaitMs = maxWait
+            )
+        }, computeDelay(config.stepDelayMs))
+    }
+
+    private fun waitForOtpTab(
+        number: String,
+        clickedLabel: String,
+        elapsedMs: Long,
+        maxWaitMs: Long
+    ) {
+        if (currentStatus.state != RunnerState.RUNNING) return
+
+        val currentRoot = rootInActiveWindow
+        if (CaptchaDetector.isCaptchaPresent(currentRoot)) {
+            pauseForCaptcha()
+            return
+        }
+
+        if (isOtpTabVisible(currentRoot, config.otpKeywords)) {
+            pushLog(number, "✓ OTP Tab ($clickedLabel)")
+            if (config.autoBackAfterSubmit) {
                 val steps = config.autoBackSteps.coerceIn(1, 5)
-                publishStatus(RunnerState.RUNNING, "Returning back ($steps step) for next number...")
+                publishStatus(RunnerState.RUNNING, "OTP tab detected! Going back ($steps step)...")
+                handler.postDelayed({
+                    if (currentStatus.state != RunnerState.RUNNING) return@postDelayed
+                    performBackSteps(steps) {
+                        if (currentStatus.state != RunnerState.RUNNING) return@performBackSteps
+                        advanceQueueAfterStep()
+                    }
+                }, 600L)
+            } else {
+                advanceQueueAfterStep()
+            }
+            return
+        }
+
+        if (elapsedMs >= maxWaitMs) {
+            pushLog(number, "⏱ No OTP tab -> Back")
+            if (config.autoBackAfterSubmit) {
+                val steps = config.autoBackSteps.coerceIn(1, 5)
+                publishStatus(RunnerState.RUNNING, "OTP wait timeout — going back ($steps step)...")
                 performBackSteps(steps) {
                     if (currentStatus.state != RunnerState.RUNNING) return@performBackSteps
                     advanceQueueAfterStep()
@@ -293,7 +361,69 @@ class AutoDialAccessibilityService : AccessibilityService() {
             } else {
                 advanceQueueAfterStep()
             }
-        }, computeDelay(config.stepDelayMs))
+            return
+        }
+
+        val pollInterval = 700L
+        val remainingSec = ((maxWaitMs - elapsedMs) / 1000L).coerceAtLeast(1L)
+        publishStatus(
+            RunnerState.RUNNING,
+            "Waiting for OTP tab (${remainingSec}s left)..."
+        )
+
+        val r = Runnable {
+            waitForOtpTab(
+                number = number,
+                clickedLabel = clickedLabel,
+                elapsedMs = elapsedMs + pollInterval,
+                maxWaitMs = maxWaitMs
+            )
+        }
+        stepRunnable = r
+        handler.postDelayed(r, pollInterval)
+    }
+
+    private fun isOtpTabVisible(root: AccessibilityNodeInfo?, customOtpKeywords: String): Boolean {
+        if (root == null) return false
+
+        val customList = customOtpKeywords
+            .split(",", "/", "|", ";", "\n")
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() }
+
+        val keywords = (customList + defaultOtpTabKeywords).distinct()
+        var editableCount = 0
+        var matchedKeyword = false
+
+        val queueNodes = ArrayDeque<AccessibilityNodeInfo>()
+        queueNodes.add(root)
+        while (queueNodes.isNotEmpty()) {
+            val current = queueNodes.removeFirst()
+            if (current.isEditable && current.isEnabled) {
+                editableCount++
+            }
+            val text = current.text?.toString()?.trim()?.lowercase().orEmpty()
+            val desc = current.contentDescription?.toString()?.trim()?.lowercase().orEmpty()
+            val viewId = current.viewIdResourceName?.trim()?.lowercase().orEmpty()
+            val combined = "$text $desc $viewId"
+
+            if (combined.isNotBlank() && keywords.any { kw -> combined.contains(kw) }) {
+                matchedKeyword = true
+            }
+
+            for (i in 0 until current.childCount) {
+                current.getChild(i)?.let { queueNodes.add(it) }
+            }
+        }
+
+        if (matchedKeyword) return true
+
+        // Multi-box OTP screen fallback (e.g. 4 to 6 separate single-character code boxes)
+        if (editableCount in 4..8) {
+            return true
+        }
+
+        return false
     }
 
     private fun performBackSteps(remaining: Int, onDone: () -> Unit) {
@@ -307,9 +437,11 @@ class AutoDialAccessibilityService : AccessibilityService() {
             return
         }
         performGlobalAction(GLOBAL_ACTION_BACK)
-        handler.postDelayed({
+        val r = Runnable {
             performBackSteps(remaining - 1, onDone)
-        }, 700L)
+        }
+        stepRunnable = r
+        handler.postDelayed(r, 750L)
     }
 
     private fun advanceQueueAfterStep() {
