@@ -72,8 +72,8 @@
             android:id="@+id/etButtonLabel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Target Button Text / ID (e.g. Send, Next)"
-            android:text="Send"
+            android:hint="Buttons (comma separated: Next, Login, Sign Up, Send)"
+            android:text="Next, Login, Sign Up, Continue, Send, Submit, Verify"
             android:inputType="text"
             android:paddingBottom="8dp" />
 
@@ -85,12 +85,28 @@
             android:inputType="text"
             android:paddingBottom="8dp" />
 
+        <CheckBox
+            android:id="@+id/cbAutoBack"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:checked="true"
+            android:text="Auto Back After Submit (Reset for Next Number)" />
+
+        <EditText
+            android:id="@+id/etBackSteps"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Auto Back Steps (e.g. 1 or 2)"
+            android:text="1"
+            android:inputType="number"
+            android:paddingBottom="8dp" />
+
         <EditText
             android:id="@+id/etDelayMs"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="Delay Between Numbers (ms)"
-            android:text="2200"
+            android:text="2500"
             android:inputType="number"
             android:paddingBottom="10dp" />
 
