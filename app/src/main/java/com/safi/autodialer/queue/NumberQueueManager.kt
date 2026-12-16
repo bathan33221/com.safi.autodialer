@@ -7,11 +7,14 @@ data class DialConfig(
     val countryCodeToStrip: String = "",
     val prependCountryCode: Boolean = false,
     val countryCodeToAdd: String = "",
-    val actionButtonLabel: String = "Send",
+    val actionButtonLabel: String = "Next, Login, Sign Up, Continue, Send, Submit, Verify",
     val phoneFieldHint: String = "",
-    val stepDelayMs: Long = 1300L,
+    val autoBackAfterSubmit: Boolean = true,
+    val autoBackSteps: Int = 1,
+    val postClickWaitMs: Long = 1600L,
+    val stepDelayMs: Long = 1200L,
     val betweenNumbersDelayMs: Long = 2200L,
-    val jitterMs: Long = 450L,
+    val jitterMs: Long = 400L,
     val vibrateOnCaptcha: Boolean = true
 )
 
