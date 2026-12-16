@@ -72,7 +72,7 @@
             android:id="@+id/etButtonLabel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Buttons (comma separated: Next, Login, Sign Up, Send)"
+            android:hint="Buttons (comma separated: Next, Login, Sign Up, Continue)"
             android:text="Next, Login, Sign Up, Continue, Send, Submit, Verify"
             android:inputType="text"
             android:paddingBottom="8dp" />
@@ -85,12 +85,30 @@
             android:inputType="text"
             android:paddingBottom="8dp" />
 
+        <EditText
+            android:id="@+id/etOtpKeywords"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="OTP Tab Keywords (comma separated, optional)"
+            android:text="otp, one-time, verification code, enter code, resend code, security code"
+            android:inputType="text"
+            android:paddingBottom="8dp" />
+
+        <EditText
+            android:id="@+id/etOtpWaitMs"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Max Wait for OTP Tab (ms, e.g. 12000)"
+            android:text="12000"
+            android:inputType="number"
+            android:paddingBottom="8dp" />
+
         <CheckBox
             android:id="@+id/cbAutoBack"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:checked="true"
-            android:text="Auto Back After Submit (Reset for Next Number)" />
+            android:text="Auto Back After OTP Tab Appears (Reset for Next Number)" />
 
         <EditText
             android:id="@+id/etBackSteps"
@@ -106,7 +124,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="Delay Between Numbers (ms)"
-            android:text="2500"
+            android:text="2200"
             android:inputType="number"
             android:paddingBottom="10dp" />
 
