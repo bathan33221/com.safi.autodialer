@@ -3,6 +3,7 @@ package com.safi.autodialer.service
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -56,22 +57,19 @@ class AutoDialAccessibilityService : AccessibilityService() {
     private val logs = ArrayDeque<QueueLogItem>()
 
     private val defaultProceedKeywords = listOf(
-        "next",
-        "login",
-        "log in",
+        "continue",
         "sign up",
         "signup",
-        "register",
-        "continue",
+        "login",
+        "log in",
+        "next",
         "send",
         "submit",
         "verify",
         "confirm",
         "proceed",
         "get otp",
-        "send otp",
-        "ok",
-        "done"
+        "send otp"
     )
 
     private val blockedKeywords = listOf(
@@ -79,10 +77,12 @@ class AutoDialAccessibilityService : AccessibilityService() {
         "cancel",
         "close",
         "dismiss",
-        "skip",
         "privacy",
         "terms",
-        "forgot"
+        "cookie",
+        "help",
+        "support",
+        "language"
     )
 
     private val defaultOtpTabKeywords = listOf(
@@ -278,29 +278,32 @@ class AutoDialAccessibilityService : AccessibilityService() {
 
         handler.postDelayed({
             if (currentStatus.state != RunnerState.RUNNING) return@postDelayed
-            val updatedRoot = rootInActiveWindow
-            if (CaptchaDetector.isCaptchaPresent(updatedRoot)) {
-                pauseForCaptcha()
-                return@postDelayed
-            }
+            findAndClickTargetButtonWithScroll(
+                number = number,
+                scrollAttemptsLeft = 4
+            )
+        }, computeDelay(config.stepDelayMs))
+    }
 
-            val actionBtn = findProceedButton(updatedRoot, config.actionButtonLabel)
-            val clickedLabel = if (actionBtn != null) {
-                clickNodeSafely(actionBtn)
-                val lbl = (actionBtn.text ?: actionBtn.contentDescription ?: "Proceed").toString().trim()
-                sentCount++
-                lbl
-            } else {
-                pushLog(number, "✕ No proceed button")
-                ""
-            }
+    private fun findAndClickTargetButtonWithScroll(
+        number: String,
+        scrollAttemptsLeft: Int
+    ) {
+        if (currentStatus.state != RunnerState.RUNNING) return
 
-            if (currentStatus.state != RunnerState.RUNNING) return@postDelayed
+        val currentRoot = rootInActiveWindow
+        if (CaptchaDetector.isCaptchaPresent(currentRoot)) {
+            pauseForCaptcha()
+            return
+        }
 
-            if (clickedLabel.isEmpty()) {
-                advanceQueueAfterStep()
-                return@postDelayed
-            }
+        val targetBtn = findMatchingProceedButton(currentRoot, config.actionButtonLabel)
+        if (targetBtn != null) {
+            val clickedLabel = (targetBtn.text ?: targetBtn.contentDescription ?: "Proceed")
+                .toString()
+                .trim()
+            clickNodeSafely(targetBtn)
+            sentCount++
 
             val maxWait = config.maxOtpWaitMs.coerceIn(1500L, 60000L)
             publishStatus(
@@ -314,7 +317,43 @@ class AutoDialAccessibilityService : AccessibilityService() {
                 elapsedMs = 0L,
                 maxWaitMs = maxWait
             )
-        }, computeDelay(config.stepDelayMs))
+            return
+        }
+
+        if (scrollAttemptsLeft > 0 && tryScrollDown(currentRoot)) {
+            publishStatus(RunnerState.RUNNING, "Scrolling down to find button...")
+            val r = Runnable {
+                findAndClickTargetButtonWithScroll(
+                    number = number,
+                    scrollAttemptsLeft = scrollAttemptsLeft - 1
+                )
+            }
+            stepRunnable = r
+            handler.postDelayed(r, 650L)
+            return
+        }
+
+        // Strict match only: do NOT click random/unrelated buttons
+        pushLog(number, "✕ Target button not found")
+        advanceQueueAfterStep()
+    }
+
+    private fun tryScrollDown(root: AccessibilityNodeInfo?): Boolean {
+        if (root == null) return false
+        val queueNodes = ArrayDeque<AccessibilityNodeInfo>()
+        queueNodes.add(root)
+        while (queueNodes.isNotEmpty()) {
+            val current = queueNodes.removeFirst()
+            if (current.isScrollable) {
+                if (current.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) {
+                    return true
+                }
+            }
+            for (i in 0 until current.childCount) {
+                current.getChild(i)?.let { queueNodes.add(it) }
+            }
+        }
+        return false
     }
 
     private fun waitForOtpTab(
@@ -417,12 +456,7 @@ class AutoDialAccessibilityService : AccessibilityService() {
         }
 
         if (matchedKeyword) return true
-
-        // Multi-box OTP screen fallback (e.g. 4 to 6 separate single-character code boxes)
-        if (editableCount in 4..8) {
-            return true
-        }
-
+        if (editableCount in 4..8) return true
         return false
     }
 
@@ -484,7 +518,7 @@ class AutoDialAccessibilityService : AccessibilityService() {
         queueNodes.add(root)
         while (queueNodes.isNotEmpty()) {
             val current = queueNodes.removeFirst()
-            if (current.isEditable && current.isEnabled) {
+            if (current.isEditable && current.isEnabled && isOnScreen(current)) {
                 if (fallbackEditable == null) fallbackEditable = current
                 if (cleanHint.isNotEmpty()) {
                     val text = current.text?.toString()?.lowercase().orEmpty()
@@ -504,7 +538,7 @@ class AutoDialAccessibilityService : AccessibilityService() {
         return fallbackEditable
     }
 
-    private fun findProceedButton(
+    private fun findMatchingProceedButton(
         root: AccessibilityNodeInfo?,
         customLabelsRaw: String
     ): AccessibilityNodeInfo? {
@@ -516,7 +550,7 @@ class AutoDialAccessibilityService : AccessibilityService() {
             .filter { it.isNotEmpty() }
 
         val searchTargets = if (customLabels.isNotEmpty()) {
-            customLabels + defaultProceedKeywords.filter { it !in customLabels }
+            customLabels
         } else {
             defaultProceedKeywords
         }
@@ -535,7 +569,12 @@ class AutoDialAccessibilityService : AccessibilityService() {
             val isBlocked = blockedKeywords.any { text == it || combined.contains(it) }
             val hasActionableClick = current.isClickable || current.parent?.isClickable == true
 
-            if (!isBlocked && current.isEnabled && hasActionableClick && combined.isNotBlank()) {
+            if (!isBlocked &&
+                current.isEnabled &&
+                isOnScreen(current) &&
+                hasActionableClick &&
+                combined.isNotBlank()
+            ) {
                 candidates.add(current)
             }
 
@@ -561,7 +600,14 @@ class AutoDialAccessibilityService : AccessibilityService() {
             if (partialMatch != null) return partialMatch
         }
 
-        return candidates.lastOrNull()
+        // Strict: do NOT guess or click unrelated buttons when no target label matches
+        return null
+    }
+
+    private fun isOnScreen(node: AccessibilityNodeInfo): Boolean {
+        val rect = Rect()
+        node.getBoundsInScreen(rect)
+        return rect.width() > 0 && rect.height() > 0
     }
 
     @Suppress("DEPRECATION")
