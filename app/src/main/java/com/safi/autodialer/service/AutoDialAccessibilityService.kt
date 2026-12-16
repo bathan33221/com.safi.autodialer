@@ -55,6 +55,36 @@ class AutoDialAccessibilityService : AccessibilityService() {
     private var stepRunnable: Runnable? = null
     private val logs = ArrayDeque<QueueLogItem>()
 
+    private val defaultProceedKeywords = listOf(
+        "next",
+        "login",
+        "log in",
+        "sign up",
+        "signup",
+        "register",
+        "continue",
+        "send",
+        "submit",
+        "verify",
+        "confirm",
+        "proceed",
+        "get otp",
+        "send otp",
+        "ok",
+        "done"
+    )
+
+    private val blockedKeywords = listOf(
+        "back",
+        "cancel",
+        "close",
+        "dismiss",
+        "skip",
+        "privacy",
+        "terms",
+        "forgot"
+    )
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
@@ -239,23 +269,75 @@ class AutoDialAccessibilityService : AccessibilityService() {
                 return@postDelayed
             }
 
-            val actionBtn = findActionButton(updatedRoot, config.actionButtonLabel)
-            if (actionBtn != null) {
-                actionBtn.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            val actionBtn = findProceedButton(updatedRoot, config.actionButtonLabel)
+            val clickedLabel = if (actionBtn != null) {
+                clickNodeSafely(actionBtn)
+                val lbl = (actionBtn.text ?: actionBtn.contentDescription ?: "Proceed").toString().trim()
                 sentCount++
-                pushLog(number, "✓ Sent")
+                pushLog(number, "✓ $lbl")
+                lbl
             } else {
-                pushLog(number, "✕ Button not found")
+                pushLog(number, "✕ No proceed button")
+                ""
             }
 
-            index++
-            if (index >= queue.size) {
-                publishStatus(RunnerState.COMPLETED, "All ${queue.size} numbers processed")
+            if (currentStatus.state != RunnerState.RUNNING) return@postDelayed
+
+            if (config.autoBackAfterSubmit && clickedLabel.isNotEmpty()) {
+                val steps = config.autoBackSteps.coerceIn(1, 5)
+                publishStatus(RunnerState.RUNNING, "Returning back ($steps step) for next number...")
+                performBackSteps(steps) {
+                    if (currentStatus.state != RunnerState.RUNNING) return@performBackSteps
+                    advanceQueueAfterStep()
+                }
             } else {
-                publishStatus(RunnerState.RUNNING, "Next: ${queue[index]}")
-                scheduleNextStep(computeDelay(config.betweenNumbersDelayMs))
+                advanceQueueAfterStep()
             }
         }, computeDelay(config.stepDelayMs))
+    }
+
+    private fun performBackSteps(remaining: Int, onDone: () -> Unit) {
+        if (remaining <= 0) {
+            onDone()
+            return
+        }
+        if (currentStatus.state != RunnerState.RUNNING) return
+        if (CaptchaDetector.isCaptchaPresent(rootInActiveWindow)) {
+            pauseForCaptcha()
+            return
+        }
+        performGlobalAction(GLOBAL_ACTION_BACK)
+        handler.postDelayed({
+            performBackSteps(remaining - 1, onDone)
+        }, 700L)
+    }
+
+    private fun advanceQueueAfterStep() {
+        index++
+        if (index >= queue.size) {
+            publishStatus(RunnerState.COMPLETED, "All ${queue.size} numbers processed")
+        } else {
+            publishStatus(RunnerState.RUNNING, "Next: ${queue[index]}")
+            scheduleNextStep(computeDelay(config.betweenNumbersDelayMs))
+        }
+    }
+
+    private fun clickNodeSafely(node: AccessibilityNodeInfo) {
+        if (node.isClickable) {
+            node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            return
+        }
+        var parent = node.parent
+        var depth = 0
+        while (parent != null && depth < 4) {
+            if (parent.isClickable) {
+                parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                return
+            }
+            parent = parent.parent
+            depth++
+        }
+        node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 
     private fun findPhoneInputNode(
@@ -270,7 +352,7 @@ class AutoDialAccessibilityService : AccessibilityService() {
         queueNodes.add(root)
         while (queueNodes.isNotEmpty()) {
             val current = queueNodes.removeFirst()
-            if (current.isEditable) {
+            if (current.isEditable && current.isEnabled) {
                 if (fallbackEditable == null) fallbackEditable = current
                 if (cleanHint.isNotEmpty()) {
                     val text = current.text?.toString()?.lowercase().orEmpty()
@@ -290,31 +372,64 @@ class AutoDialAccessibilityService : AccessibilityService() {
         return fallbackEditable
     }
 
-    private fun findActionButton(
+    private fun findProceedButton(
         root: AccessibilityNodeInfo?,
-        labelHint: String
+        customLabelsRaw: String
     ): AccessibilityNodeInfo? {
         if (root == null) return null
-        val target = labelHint.trim().lowercase()
-        if (target.isEmpty()) return null
 
+        val customLabels = customLabelsRaw
+            .split(",", "/", "|", ";", "\n")
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() }
+
+        val searchTargets = if (customLabels.isNotEmpty()) {
+            customLabels + defaultProceedKeywords.filter { it !in customLabels }
+        } else {
+            defaultProceedKeywords
+        }
+
+        val candidates = mutableListOf<AccessibilityNodeInfo>()
         val queueNodes = ArrayDeque<AccessibilityNodeInfo>()
         queueNodes.add(root)
+
         while (queueNodes.isNotEmpty()) {
             val current = queueNodes.removeFirst()
-            val text = current.text?.toString()?.lowercase().orEmpty()
-            val desc = current.contentDescription?.toString()?.lowercase().orEmpty()
-            val viewId = current.viewIdResourceName?.lowercase().orEmpty()
-            if (current.isClickable &&
-                (text.contains(target) || desc.contains(target) || viewId.contains(target))
-            ) {
-                return current
+            val text = current.text?.toString()?.trim()?.lowercase().orEmpty()
+            val desc = current.contentDescription?.toString()?.trim()?.lowercase().orEmpty()
+            val viewId = current.viewIdResourceName?.trim()?.lowercase().orEmpty()
+            val combined = "$text $desc $viewId"
+
+            val isBlocked = blockedKeywords.any { text == it || combined.contains(it) }
+            val hasActionableClick = current.isClickable || current.parent?.isClickable == true
+
+            if (!isBlocked && current.isEnabled && hasActionableClick && combined.isNotBlank()) {
+                candidates.add(current)
             }
+
             for (i in 0 until current.childCount) {
                 current.getChild(i)?.let { queueNodes.add(it) }
             }
         }
-        return null
+
+        for (target in searchTargets) {
+            val exactMatch = candidates.firstOrNull { node ->
+                val t = node.text?.toString()?.trim()?.lowercase().orEmpty()
+                val d = node.contentDescription?.toString()?.trim()?.lowercase().orEmpty()
+                t == target || d == target
+            }
+            if (exactMatch != null) return exactMatch
+
+            val partialMatch = candidates.firstOrNull { node ->
+                val t = node.text?.toString()?.trim()?.lowercase().orEmpty()
+                val d = node.contentDescription?.toString()?.trim()?.lowercase().orEmpty()
+                val v = node.viewIdResourceName?.trim()?.lowercase().orEmpty()
+                t.contains(target) || d.contains(target) || v.contains(target)
+            }
+            if (partialMatch != null) return partialMatch
+        }
+
+        return candidates.lastOrNull()
     }
 
     @Suppress("DEPRECATION")
