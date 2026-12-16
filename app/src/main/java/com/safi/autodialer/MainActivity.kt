@@ -49,6 +49,8 @@ class MainActivity : AppCompatActivity() {
         val etAddCode = findViewById<EditText>(R.id.etAddCode)
         val etButtonLabel = findViewById<EditText>(R.id.etButtonLabel)
         val etPhoneHint = findViewById<EditText>(R.id.etPhoneHint)
+        val cbAutoBack = findViewById<CheckBox>(R.id.cbAutoBack)
+        val etBackSteps = findViewById<EditText>(R.id.etBackSteps)
         val etDelayMs = findViewById<EditText>(R.id.etDelayMs)
         val btnPickTxt = findViewById<Button>(R.id.btnPickTxt)
         etNumbers = findViewById(R.id.etNumbers)
@@ -81,6 +83,7 @@ class MainActivity : AppCompatActivity() {
 
         fun buildCurrentConfig(): DialConfig {
             val delayVal = etDelayMs.text.toString().trim().toLongOrNull()?.coerceAtLeast(500L) ?: 2200L
+            val backStepsVal = etBackSteps.text.toString().trim().toIntOrNull()?.coerceIn(1, 5) ?: 1
             return DialConfig(
                 stripCountryCode = cbStripCode.isChecked,
                 countryCodeToStrip = etStripCode.text.toString(),
@@ -88,6 +91,8 @@ class MainActivity : AppCompatActivity() {
                 countryCodeToAdd = etAddCode.text.toString(),
                 actionButtonLabel = etButtonLabel.text.toString(),
                 phoneFieldHint = etPhoneHint.text.toString(),
+                autoBackAfterSubmit = cbAutoBack.isChecked,
+                autoBackSteps = backStepsVal,
                 betweenNumbersDelayMs = delayVal
             )
         }
