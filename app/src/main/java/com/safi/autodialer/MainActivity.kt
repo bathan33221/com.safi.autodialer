@@ -49,6 +49,8 @@ class MainActivity : AppCompatActivity() {
         val etAddCode = findViewById<EditText>(R.id.etAddCode)
         val etButtonLabel = findViewById<EditText>(R.id.etButtonLabel)
         val etPhoneHint = findViewById<EditText>(R.id.etPhoneHint)
+        val etOtpKeywords = findViewById<EditText>(R.id.etOtpKeywords)
+        val etOtpWaitMs = findViewById<EditText>(R.id.etOtpWaitMs)
         val cbAutoBack = findViewById<CheckBox>(R.id.cbAutoBack)
         val etBackSteps = findViewById<EditText>(R.id.etBackSteps)
         val etDelayMs = findViewById<EditText>(R.id.etDelayMs)
@@ -83,6 +85,7 @@ class MainActivity : AppCompatActivity() {
 
         fun buildCurrentConfig(): DialConfig {
             val delayVal = etDelayMs.text.toString().trim().toLongOrNull()?.coerceAtLeast(500L) ?: 2200L
+            val otpWaitVal = etOtpWaitMs.text.toString().trim().toLongOrNull()?.coerceIn(1500L, 60000L) ?: 12000L
             val backStepsVal = etBackSteps.text.toString().trim().toIntOrNull()?.coerceIn(1, 5) ?: 1
             return DialConfig(
                 stripCountryCode = cbStripCode.isChecked,
@@ -91,6 +94,8 @@ class MainActivity : AppCompatActivity() {
                 countryCodeToAdd = etAddCode.text.toString(),
                 actionButtonLabel = etButtonLabel.text.toString(),
                 phoneFieldHint = etPhoneHint.text.toString(),
+                otpKeywords = etOtpKeywords.text.toString(),
+                maxOtpWaitMs = otpWaitVal,
                 autoBackAfterSubmit = cbAutoBack.isChecked,
                 autoBackSteps = backStepsVal,
                 betweenNumbersDelayMs = delayVal
